@@ -23,7 +23,11 @@ public final class FeedingLungs {
         if (!(caster.level() instanceof ServerLevel) || !PiglinFabric.accepts(caster) || !feeding(effect)) {
             return;
         }
-        var body = VanillaDamageFabric.inspectBody(caster).orElseThrow();
+        var current = VanillaDamageFabric.inspectBody(caster);
+        if (current.isEmpty()) {
+            return;
+        }
+        var body = current.get();
         var ids = body.getModifiersList().stream().map(CapabilityModifier::getId).collect(Collectors.toSet());
         var activity = BodyActivity.newBuilder();
         long start = body.getSettledAt().getElapsedMillis();
@@ -34,7 +38,8 @@ public final class FeedingLungs {
             }
         }
         if (activity.getAddModifiersCount() > 0) {
-            PiglinGoldFabric.submit(caster, body, activity.build()).orElseThrow();
+            // 身体已死或版本已变时提交不了，这次服金就不加摄入，不能在效果回调里抛出。
+            PiglinGoldFabric.submit(caster, body, activity.build());
         }
     }
 

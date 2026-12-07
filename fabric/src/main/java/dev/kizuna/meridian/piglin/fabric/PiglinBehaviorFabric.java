@@ -1,7 +1,6 @@
 package dev.kizuna.meridian.piglin.fabric;
 
 import dev.kizuna.meridian.piglin.server.PiglinGold;
-import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastPhase;
@@ -53,12 +52,17 @@ public final class PiglinBehaviorFabric {
     }
 
     private static void tick(Piglin piglin, boolean forceDecision) {
-        if (!piglin.isAdult()) {
+        // 僵尸化在原版 AI 步里完成，旧猪灵已被移除，AI 钩子末尾这次 tick 不再处理它。
+        if (!piglin.isAdult() || piglin.isRemoved()) {
             return;
         }
         GoldState state = GOLD_STATES.computeIfAbsent(piglin.getUUID(), ignored -> new GoldState());
-        advanceGoldState(state);
         long gameTime = piglin.level().getGameTime();
+        // 拾取入口和 AI 入口在同一刻各调一次，计时一刻只走一格。
+        if (state.lastAdvancedTick != gameTime) {
+            state.lastAdvancedTick = gameTime;
+            advanceGoldState(state);
+        }
         if (state.nextDecisionTick == 0) {
             state.nextDecisionTick = gameTime + decisionJitter(piglin);
         }
@@ -102,7 +106,7 @@ public final class PiglinBehaviorFabric {
             return false;
         }
         long currentGold = snapshot.get().gold();
-        long free = snapshot.get().capacity() - currentGold;
+        long free = snapshot.get().room();
         if (free <= NO_GOLD) {
             return false;
         }
@@ -110,7 +114,9 @@ public final class PiglinBehaviorFabric {
         if (take.value() <= NO_GOLD) {
             return false;
         }
-        PiglinGoldFabric.setGold(piglin, snapshot.get().body(), currentGold + take.value()).orElseThrow();
+        if (PiglinGoldFabric.setGold(piglin, snapshot.get().body(), currentGold + take.value()).isEmpty()) {
+            return false;
+        }
         take.consume();
         return true;
     }
@@ -129,13 +135,15 @@ public final class PiglinBehaviorFabric {
             return false;
         }
         long currentGold = snapshot.get().gold();
-        long free = snapshot.get().capacity() - currentGold;
+        long free = snapshot.get().room();
         GoldTake take = new GoldTake();
         collectStack(take, stack, free);
         if (take.value() <= NO_GOLD) {
             return false;
         }
-        PiglinGoldFabric.setGold(piglin, snapshot.get().body(), currentGold + take.value()).orElseThrow();
+        if (PiglinGoldFabric.setGold(piglin, snapshot.get().body(), currentGold + take.value()).isEmpty()) {
+            return false;
+        }
         take.consume();
         return true;
     }
@@ -146,7 +154,7 @@ public final class PiglinBehaviorFabric {
     }
 
     static boolean canFeed(AbstractPiglin caster, BodySnapshot body) {
-        long free = PiglinGold.capacity(HumanoidTier.of(body)) - PiglinGold.read(body);
+        long free = PiglinGoldFabric.room(body);
         return nextFood(caster, free) != ItemStack.EMPTY;
     }
 
@@ -159,7 +167,7 @@ public final class PiglinBehaviorFabric {
             return false;
         }
         long current = snapshot.get().gold();
-        ItemStack food = nextFood(caster, snapshot.get().capacity() - current);
+        ItemStack food = nextFood(caster, snapshot.get().room());
         if (food.isEmpty() || PiglinGoldFabric.setGold(caster, snapshot.get().body(),
                 current + unitValue(food)).isEmpty()) {
             return false;
@@ -223,12 +231,17 @@ public final class PiglinBehaviorFabric {
         return state == null ? 0 : state.satedTicks;
     }
 
+    /** 测试里连调几次，每次都当作单独的一刻，不受同一刻只走一格的限制。 */
     public static void tickForTest(Piglin piglin) {
+        GoldState state = GOLD_STATES.get(piglin.getUUID());
+        if (state != null) {
+            state.lastAdvancedTick = Long.MIN_VALUE;
+        }
         tick(piglin);
     }
 
     private static void swallowInventoryGold(Piglin piglin, PiglinGoldFabric.GoldSnapshot snapshot) {
-        long free = snapshot.capacity() - snapshot.gold();
+        long free = snapshot.room();
         if (free <= NO_GOLD) {
             return;
         }
@@ -338,6 +351,7 @@ public final class PiglinBehaviorFabric {
         private int struckTicks;
         private int satedTicks;
         private long nextDecisionTick;
+        private long lastAdvancedTick = Long.MIN_VALUE;
     }
 
     private static final class GoldTake {

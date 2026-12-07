@@ -215,7 +215,8 @@ public final class GoldForms {
         double distance = caster.distanceTo(target);
         if (distance <= GoldAttacks.REACH) {
             boolean wantsTreasure = GoldAttacks.holdsGoldTool(target) || gold < capacity * LOW_POUCH;
-            if (caster instanceof Piglin && gold < capacity && wantsTreasure && ready.test("devour")) {
+            if (caster instanceof Piglin && PiglinGoldFabric.room(body) > 0 && wantsTreasure
+                    && ready.test("devour")) {
                 return "devour";
             }
             if (gold >= PALM_COST && MidasTouch.hasMetalArmor(target) && ready.test("midas_touch")) {

@@ -120,7 +120,7 @@ final class GoldAttacks {
             return false;
         }
         long stored = PiglinGoldFabric.gold(caster);
-        long free = PiglinGoldFabric.capacity(caster) - stored;
+        long free = PiglinGoldFabric.room(caster);
         List<Take> takes = new ArrayList<>();
         for (ItemStack hand : List.of(target.getMainHandItem(), target.getOffhandItem())) {
             if (goldTool(hand)) {

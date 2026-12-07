@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerLevel;
@@ -44,7 +45,20 @@ public final class PiglinGoldFabric {
     static void register() {
         VanillaDamageFabric.registerDamageObserver(PiglinGoldFabric::observeDamage);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> settleDeath(entity));
+        // 僵尸化时金囊随猪灵的旧身体一起没了，里面的金按死亡一样落地，金量守恒。
+        ServerLivingEntityEvents.MOB_CONVERSION.register((previous, converted, params) -> {
+            if (PiglinFabric.accepts(previous)) {
+                settleDeath(previous);
+            }
+        });
+        // 死亡掉金的去重记录只在实体还在世界里时有用；实体移除（死亡后随即移除、卸载）就撤掉，表不只增不减。
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> SETTLED_DEATHS.remove(entity.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SETTLED_DEATHS.clear());
+    }
+
+    static boolean remembersSettledDeath(UUID entity) {
+        // 测试和排查读：这个实体的死亡掉金去重记录还在不在。
+        return SETTLED_DEATHS.contains(entity);
     }
 
     public static long gold(LivingEntity entity) {
@@ -59,6 +73,18 @@ public final class PiglinGoldFabric {
         return new GoldSnapshot(body, PiglinGold.read(body), PiglinGold.capacity(HumanoidTier.of(body)));
     }
 
+    /** 金囊还能再装多少金：囊（器官或腹部）破了就是零，囊没修好之前一粒也存不进去。 */
+    static long room(BodySnapshot body) {
+        if (pouchBroken(body)) {
+            return 0;
+        }
+        return PiglinGold.capacity(HumanoidTier.of(body)) - PiglinGold.read(body);
+    }
+
+    static long room(LivingEntity entity) {
+        return VanillaDamageFabric.inspectBody(entity).map(PiglinGoldFabric::room).orElse(0L);
+    }
+
     static long capacity(LivingEntity entity) {
         return VanillaDamageFabric.inspectBody(entity)
                 .map(body -> PiglinGold.capacity(HumanoidTier.of(body)))
@@ -71,7 +97,7 @@ public final class PiglinGoldFabric {
             return false;
         }
         long updatedGold = currentGold + PiglinGold.INGOT_VALUE;
-        if (updatedGold > current.get().capacity()) {
+        if (PiglinGold.INGOT_VALUE > current.get().room()) {
             return false;
         }
         return setGold(entity, current.get().body(), updatedGold).isPresent();
@@ -106,6 +132,9 @@ public final class PiglinGoldFabric {
         if (amount < 0 || amount > capacity) {
             throw new IllegalArgumentException("金囊金量超出容量");
         }
+        if (amount > PiglinGold.read(current) && pouchBroken(current)) {
+            throw new IllegalArgumentException("金囊已破，不能再存金");
+        }
         return submitGold(entity, current, amount);
     }
 
@@ -123,6 +152,10 @@ public final class PiglinGoldFabric {
         if (pouchBroken(before, after)) {
             clearAndDrop(entity, after);
         }
+    }
+
+    private static boolean pouchBroken(BodySnapshot body) {
+        return organHp(body, PiglinContent.GOLD_POUCH) <= 0 || partHp(body, ABDOMEN_PART_ID) <= 0;
     }
 
     private static boolean pouchBroken(BodySnapshot before, BodySnapshot after) {
@@ -236,6 +269,10 @@ public final class PiglinGoldFabric {
     }
 
     record GoldSnapshot(BodySnapshot body, long gold, long capacity) {
+        /** 还能再存的金量；金囊破了为零。 */
+        long room() {
+            return PiglinGoldFabric.room(body);
+        }
     }
 
     private static List<ItemEntity> dropNuggets(LivingEntity entity, long amount) {
