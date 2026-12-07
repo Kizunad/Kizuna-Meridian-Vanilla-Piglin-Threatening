@@ -63,6 +63,16 @@ public final class PiglinGoldTest {
     }
 
     @Test
+    public void overCapacityGoldIsClampedToCapacity() {
+        // 存档里的金量超过容量（例如容量规则改小）时按容量读，不抛出，不让这只猪灵的整条金囊逻辑失效。
+        BodySnapshot body = birth(HumanoidTier.MORTAL);
+        BodySnapshot overCapacity = body.toBuilder()
+                .putAddonProgress(PiglinGold.PROGRESS_KEY, PiglinGold.progress(PiglinGold.MORTAL_CAPACITY + 1))
+                .build();
+        assertEquals(PiglinGold.MORTAL_CAPACITY, PiglinGold.read(overCapacity));
+    }
+
+    @Test
     public void malformedAndOutOfRangeGoldIsRejected() {
         BodySnapshot body = birth(HumanoidTier.MORTAL);
         BodySnapshot malformed = body.toBuilder()
@@ -71,12 +81,8 @@ public final class PiglinGoldTest {
         BodySnapshot negative = body.toBuilder()
                 .putAddonProgress(PiglinGold.PROGRESS_KEY, Any.pack(StringValue.of("-1")))
                 .build();
-        BodySnapshot overCapacity = body.toBuilder()
-                .putAddonProgress(PiglinGold.PROGRESS_KEY, PiglinGold.progress(PiglinGold.MORTAL_CAPACITY + 1))
-                .build();
         assertThrows(IllegalArgumentException.class, () -> PiglinGold.read(malformed));
         assertThrows(IllegalArgumentException.class, () -> PiglinGold.read(negative));
-        assertThrows(IllegalArgumentException.class, () -> PiglinGold.read(overCapacity));
         assertThrows(IllegalArgumentException.class, () -> PiglinGold.withGold(body, -1));
         assertThrows(IllegalArgumentException.class,
                 () -> PiglinGold.withGold(body, PiglinGold.MORTAL_CAPACITY + 1));

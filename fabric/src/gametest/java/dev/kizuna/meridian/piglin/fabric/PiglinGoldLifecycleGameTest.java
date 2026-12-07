@@ -4,6 +4,8 @@ import static dev.kizuna.meridian.piglin.fabric.PiglinTestBodies.spawn;
 import static dev.kizuna.meridian.piglin.fabric.PiglinTestBodies.vanillaDamage;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.ModDependency;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.ConversionParams;
 import net.minecraft.world.entity.EntityTypes;
@@ -13,7 +15,7 @@ import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** 金囊在破损、僵尸化、死亡移除这些生命周期节点上的守恒与清理（云端审查 C2 M6、M8、L3、L4、L5）。 */
+/** 金囊在破损、僵尸化、死亡移除这些生命周期节点上的守恒与清理（云端审查 C2 M6、M8、L3、L4、L5），以及剑卷附属的硬依赖。 */
 public final class PiglinGoldLifecycleGameTest {
     private static final long GOLD_BALANCE = 9;
     private static final double DESTROY = 100;
@@ -119,5 +121,16 @@ public final class PiglinGoldLifecycleGameTest {
                 .stream()
                 .mapToLong(item -> item.getItem().getCount())
                 .sum();
+    }
+
+    @GameTest
+    public void piglinSwordIsRequiredDependency(GameTestHelper test) {
+        // 附属之间一律硬依赖：剑卷战利品不再按「装没装剑卷」分支，猪灵模组直接声明依赖剑卷。
+        boolean declared = FabricLoader.getInstance().getModContainer("meridian_piglin").orElseThrow()
+                .getMetadata().getDependencies().stream()
+                .anyMatch(dependency -> dependency.getKind() == ModDependency.Kind.DEPENDS
+                        && dependency.getModId().equals("meridian_piglin_sword"));
+        test.assertTrue(declared, "猪灵模组没有把剑卷声明为必需依赖");
+        test.succeed();
     }
 }

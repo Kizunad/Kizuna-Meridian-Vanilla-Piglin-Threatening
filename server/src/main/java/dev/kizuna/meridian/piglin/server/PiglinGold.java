@@ -23,6 +23,8 @@ public final class PiglinGold {
     public static final long TRUE_QI_INITIAL_MIN = 27;
     public static final long TRUE_QI_INITIAL_MAX = 54;
 
+    private static final System.Logger LOGGER = System.getLogger(PiglinGold.class.getName());
+
     private PiglinGold() {
     }
 
@@ -56,8 +58,14 @@ public final class PiglinGold {
         } else {
             throw new IllegalArgumentException("金囊金量载荷类型无效");
         }
-        if (amount < 0 || amount > capacity(HumanoidTier.of(body))) {
-            throw new IllegalArgumentException("金囊金量超出容量");
+        if (amount < 0) {
+            throw new IllegalArgumentException("金囊金量为负");
+        }
+        long capacity = capacity(HumanoidTier.of(body));
+        if (amount > capacity) {
+            // 存档金量超过当前容量（容量规则改小、境界回落）时按容量读，不让这只猪灵的金囊逻辑整条失效。
+            LOGGER.log(System.Logger.Level.WARNING, "金囊金量 {0} 超出容量 {1}，按容量读取", amount, capacity);
+            return capacity;
         }
         return amount;
     }
