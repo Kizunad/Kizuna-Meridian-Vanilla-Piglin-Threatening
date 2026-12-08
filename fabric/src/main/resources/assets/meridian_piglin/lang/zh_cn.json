@@ -40,5 +40,11 @@
   "technique.meridian_piglin.gold_eating_middle.studied.1": "练成这中卷方知，贪念入脉化炉，血肉亦可铸作不坏金身。",
   "technique.meridian_piglin.gold_eating_middle.studied.2": "经脉似滚烫金汁奔涌，指尖触物即凝金，骨肉沉重如铸像。",
   "technique.meridian_piglin.gold_eating_middle.studied.3": "气海犹如无底熔炉，每逢吞金噬铁，周身便生出灼热狂力。",
-  "technique.meridian_piglin.gold_eating_middle.studied.4": "听闻此中卷源自地底熔窟，乃昔年痴迷铸像的狂徒所留。"
+  "technique.meridian_piglin.gold_eating_middle.studied.4": "听闻此中卷源自地底熔窟，乃昔年痴迷铸像的狂徒所留。",
+  "demo.meridian_piglin.swallow_gold.stance": "用服金前，先进战斗架势",
+  "demo.meridian_piglin.swallow_gold.label.effect": "服金 10 秒",
+  "demo.meridian_piglin.swallow_gold.press": "原地站定，摸出金子吞下去",
+  "demo.meridian_piglin.swallow_gold.press.detail": "按%s站定，摸出金子吞下，要用 1.5 秒。",
+  "demo.meridian_piglin.swallow_gold.note": "吞完后暂时挪不了步，过一阵才能再用",
+  "demo.meridian_piglin.swallow_gold.note.detail": "吞下后的 10 秒内不能挪步，金囊里的金会化作服金诀的引子。用完后要过 60 秒才能再用。"
 }

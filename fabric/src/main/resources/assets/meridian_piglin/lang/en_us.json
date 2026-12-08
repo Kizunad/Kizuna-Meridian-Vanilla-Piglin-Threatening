@@ -40,5 +40,11 @@
   "technique.meridian_piglin.gold_eating_middle.studied.1": "Mastering this middle scroll turns greed into a furnace, forging flesh into an unyielding golden body.",
   "technique.meridian_piglin.gold_eating_middle.studied.2": "Molten gold surges in my veins; my touch turns matter to gold, and my bones weigh like a cast statue.",
   "technique.meridian_piglin.gold_eating_middle.studied.3": "My dantian burns like a ravenous smelter, surging with fierce heat whenever I devour gold and iron.",
-  "technique.meridian_piglin.gold_eating_middle.studied.4": "Word has it this middle scroll came from deep subterranean forges, left by a zealot obsessed with casting statues."
+  "technique.meridian_piglin.gold_eating_middle.studied.4": "Word has it this middle scroll came from deep subterranean forges, left by a zealot obsessed with casting statues.",
+  "demo.meridian_piglin.swallow_gold.stance": "Enter stance before Swallow Gold",
+  "demo.meridian_piglin.swallow_gold.label.effect": "Feeding for 10 s",
+  "demo.meridian_piglin.swallow_gold.press": "Stand still, take gold and swallow",
+  "demo.meridian_piglin.swallow_gold.press.detail": "Press %s to stand still, take out gold, and swallow it. It takes 1.5 s.",
+  "demo.meridian_piglin.swallow_gold.note": "Cannot move right after swallowing",
+  "demo.meridian_piglin.swallow_gold.note.detail": "For 10 s after swallowing, you cannot move while the gold in your pouch feeds the Gold-Eating Art. You can use it again after 60 s."
 }
