@@ -116,7 +116,7 @@ public final class GoldForms {
             return Optional.empty();
         }
         if (has(caster, "gold_cast") || caster instanceof Piglin piglin && PiglinBehaviorFabric.isGoldStruck(piglin)) {
-            return Optional.of("此刻无法起式");
+            return Optional.of("当前无法施展招式");
         }
         var reference = request.getTechnique();
         String id = reference.getId();
@@ -126,14 +126,14 @@ public final class GoldForms {
         String form = id.substring(PREFIX.length());
         var body = VanillaDamageFabric.inspectBody(caster).orElse(null);
         if (body == null || !qualifies(body, form)) {
-            return Optional.of("施展此式所需的经脉尚未冲开");
+            return Optional.of("施展此招所需的经脉未通");
         }
         if (id.equals(PREFIX + "swallow_gold") && !PiglinBehaviorFabric.canFeed(caster, body)) {
-            return Optional.of("腹中已满，或身边无金可食");
+            return Optional.of("金囊已满，或周围没有金");
         }
         if (caster instanceof Piglin && (id.equals(PREFIX + "swallow_gold") || id.equals(PREFIX + "gilding"))
                 && PiglinBehaviorFabric.hasSoulFireNearby(caster)) {
-            return Optional.of("魂火逼近，金气难聚");
+            return Optional.of("靠近灵魂火，无法聚集金粒");
         }
         return Optional.empty();
     }

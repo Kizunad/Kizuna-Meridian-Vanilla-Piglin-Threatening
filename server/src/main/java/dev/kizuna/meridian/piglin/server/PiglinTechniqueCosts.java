@@ -14,7 +14,7 @@ public final class PiglinTechniqueCosts implements TechniqueAddonCostEntrypoint 
     public static final String PAYER_KEY = PiglinGold.PROGRESS_KEY;
     private static final String INSUFFICIENT_TRANSLATION_KEY =
             "technique.meridian_piglin.gold.insufficient";
-    private static final String INSUFFICIENT_REASON = "金量不足";
+    private static final String INSUFFICIENT_REASON = "金囊存金不足";
 
     @Override
     public void registerPayers(TechniqueAddonCostPayers payers) {

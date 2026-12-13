@@ -47,7 +47,7 @@ public final class PiglinTechniqueCostTest {
 
         assertFalse(payment.accepted());
         assertEquals("technique.meridian_piglin.gold.insufficient", payment.failureTranslationKey());
-        assertEquals("金量不足", payment.reason());
+        assertEquals("金囊存金不足", payment.reason());
         assertEquals(INITIAL_GOLD, PiglinGold.read(BodyProtobuf.toMessage(body)));
     }
 
