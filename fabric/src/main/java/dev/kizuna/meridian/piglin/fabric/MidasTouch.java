@@ -71,7 +71,8 @@ public final class MidasTouch implements DamageEquipmentOverrides.Provider {
     }
 
     private static Optional<EquipmentSlot> hand(LivingEntity target, String part) {
-        if (!part.endsWith("_hand")) {
+        // 落在哪一侧手臂（上臂、前臂、手）就点那只手里的兵器；落点「低头点兵器」靠这一条。
+        if (!part.endsWith("_hand") && !part.endsWith("_forearm") && !part.endsWith("_upper_arm")) {
             return Optional.empty();
         }
         HumanoidArm side = HumanoidArm.RIGHT;

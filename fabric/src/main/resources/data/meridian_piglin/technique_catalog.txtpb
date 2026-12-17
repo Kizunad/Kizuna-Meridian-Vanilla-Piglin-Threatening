@@ -125,6 +125,13 @@ definitions {
     maximum_count: 6
     require_opened: true
   }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 1 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     qi {
       slot_id: "hand_meridians"
@@ -192,6 +199,7 @@ definitions {
     knockback_when_blocked: false
     last_strike: true
     dedup_group: "midas_touch"
+    placement { main: "torso" low: "arms" high: "head" }
   } }
   presentation {
     icon_id: "meridian_piglin:midas_touch"

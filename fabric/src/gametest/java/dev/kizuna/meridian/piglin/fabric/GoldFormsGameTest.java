@@ -10,6 +10,7 @@ import dev.kizuna.meridian.core.Anatomy;
 import dev.kizuna.meridian.core.OrganCapabilities;
 import dev.kizuna.meridian.protocol.BodyProtobuf;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.fabric.world.TechniquePlacementScope;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueFailure;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
@@ -17,6 +18,7 @@ import dev.kizuna.meridian.technique.server.TechniqueService;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.InteractionHand;
@@ -59,7 +61,7 @@ public final class GoldFormsGameTest {
     private static final double WOUNDED_FRACTION = 0.35;
     private static final float HEAVY_SWING = 85;
     private static final double HEAVY_FRACTION = 0.2;
-    private static final String PALM_CHEST_TARGET = "meridian_piglin_test.palm_chest";
+    static final String PALM_CHEST_TARGET = "meridian_piglin_test.palm_chest";
 
     static {
         // 固定该测试靶的普通受击抽签。前臂与颈部允许没有盔甲覆盖。
@@ -159,7 +161,10 @@ public final class GoldFormsGameTest {
         inFront(test, palm).setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         expectChoice(test, palm, "midas_touch");
         Piglin thief = practitioner(test);
-        inFront(test, thief).setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_AXE));
+        Piglin holder = inFront(test, thief);
+        holder.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_AXE));
+        // 手臂已伤才夺得下手里的金器（第③批吞宝的接续），挑式也照这个挑。
+        PiglinTwistGameTest.lameArm(holder);
         expectChoice(test, thief, "devour");
         Piglin wounded = practitioner(test, WOUNDED_FRACTION);
         expectChoice(test, wounded, "gold_cast");
@@ -202,7 +207,8 @@ public final class GoldFormsGameTest {
         inventory.setItem(BACKPACK, new ItemStack(Items.GOLD_INGOT));
         target.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE));
         target.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_AXE));
-        test.assertTrue(GoldAttacks.takeGold(caster, target), "有副手金器应抢金器");
+        PiglinTwistGameTest.lameArm(target);
+        test.assertTrue(GoldAttacks.takeGold(caster, target), "手臂已伤、有副手金器应抢金器");
         test.assertTrue(target.getOffhandItem().isEmpty() && inventory.getItem(FIRST_POCKET).getCount() == POCKET_STACK,
                 "副手金器应先于口袋里的金粒");
         test.assertTrue(GoldAttacks.takeGold(caster, target), "应摸到口袋中的金粒");
@@ -363,6 +369,7 @@ public final class GoldFormsGameTest {
         Piglin caster = practitioner(test);
         Piglin target = inFront(test, caster);
         target.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD));
+        PiglinTwistGameTest.lameArm(target);
         accepted(test, caster, "devour");
         test.runAfterDelay(ATTACK_TICKS, () -> {
             test.assertTrue(target.getMainHandItem().isEmpty(), "吞宝命中应取走目标手中的金剑");
@@ -378,6 +385,9 @@ public final class GoldFormsGameTest {
         Piglin target = inFront(test, caster);
         target.addTag(PALM_CHEST_TARGET);
         target.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        // 点金掌写了落点：盯着眼睛近处算抬头、落到头上，胸口就抽不中；平视躯干才落在躯干组。
+        caster.lookAt(EntityAnchorArgument.Anchor.EYES,
+                TechniquePlacementScope.gazePoint(caster, target, TechniquePlacementScope.Lean.LEVEL));
         accepted(test, caster, "midas_touch");
         test.runAfterDelay(ATTACK_TICKS, () -> {
             test.assertTrue(target.hasEffect(MidasTouch.EFFECT), "正前方披甲目标应被点金掌命中");
@@ -386,7 +396,7 @@ public final class GoldFormsGameTest {
         });
     }
 
-    private static Piglin inFront(GameTestHelper test, Piglin caster) {
+    static Piglin inFront(GameTestHelper test, Piglin caster) {
         Piglin target = (Piglin) PiglinTestBodies.spawn(test, EntityTypes.PIGLIN);
         target.setNoAi(true /* noAi */);
         target.setNoGravity(true /* noGravity */);
@@ -423,7 +433,7 @@ public final class GoldFormsGameTest {
         return caster;
     }
 
-    private static void accepted(GameTestHelper test, Piglin entity, String form) {
+    static void accepted(GameTestHelper test, Piglin entity, String form) {
         var failure = cast(entity, form);
         test.assertTrue(failure == TechniqueFailure.TECHNIQUE_FAILURE_UNSPECIFIED, form + " 起手被拒 " + failure);
     }

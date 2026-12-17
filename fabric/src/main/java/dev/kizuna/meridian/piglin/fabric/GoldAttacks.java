@@ -1,7 +1,18 @@
 package dev.kizuna.meridian.piglin.fabric;
 
 import dev.kizuna.meridian.piglin.server.PiglinGold;
+import dev.kizuna.meridian.protocol.BodyProtobuf;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueExploitScope;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueTimingScope;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.Exploit;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.ExploitCondition;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.ExploitState;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.Timing;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TimingKind;
+import dev.kizuna.meridian.technique.server.TechniqueBinder;
+import dev.kizuna.meridian.technique.server.TechniqueConditions;
+import dev.kizuna.meridian.technique.server.TechniqueExploits;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import dev.kizuna.meridian.vanilla.fabric.IncomingDamage;
@@ -34,6 +45,12 @@ final class GoldAttacks {
     private static final float DART_QI_DAMAGE = 1;
     private static final int HOTBAR_AND_POCKET_SIZE = 18;
     private static final long MISS_RECOVERY_MILLIS = 1000;
+    /** 金钱镖是截击：金粒赶在对方起手里打中，那一式断掉，再给一段硬直（基准毫秒，占位）。 */
+    static final Timing DART_TIMING = Timing.newBuilder().setKind(TimingKind.INTERCEPT).setStaggerMillis(600).build();
+    /** 吞宝的接续：对方手臂已伤（握不稳）才夺得下手里的金器；没伤只摸身上的金锭金粒。 */
+    static final Exploit DEVOUR_EXPLOIT = Exploit.newBuilder()
+            .addAny(ExploitCondition.newBuilder().setState(ExploitState.EXPLOIT_ARM_HURT)).build();
+    private static final double UNSCALED = 1;
     private static final ResourceKey<DamageType> DART_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE,
             Identifier.parse("meridian_piglin:coin_dart"));
     private static final ResourceKey<DamageType> DART_QI_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE,
@@ -54,6 +71,7 @@ final class GoldAttacks {
     }
 
     static void dart(Mob caster, ServerLevel level) {
+        // 收势那一刻甩出一粒金：视线上第一个活物吃这一下，金粒落在打中处或视线尽头。
         caster.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         var hit = ProjectileUtil.getHitResultOnViewVector(caster, entity -> entity instanceof LivingEntity, DART_RANGE);
         Vec3 origin = caster.getEyePosition();
@@ -68,11 +86,15 @@ final class GoldAttacks {
     }
 
     private static void dartHit(ServerLevel level, Mob caster, ItemEntity nugget, LivingEntity target) {
+        // 扣血前先看对方在不在起手里；真打中了才截断、给硬直，被盾挡下的不算。
         var types = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
         var impact = new DartImpact(types.getOrThrow(DART_TYPE), nugget, caster);
-        if (!target.hurtServer(level, impact, DART_DAMAGE) || !target.isAlive()) {
+        var judgement = TechniqueTimingScope.judge(target, DART_TIMING);
+        if (!TechniqueTimingScope.during(target, impact, judgement, () -> target.hurtServer(level, impact, DART_DAMAGE))
+                || !target.isAlive()) {
             return;
         }
+        TechniqueTimingScope.settle(target, judgement, dartScale(caster));
         var qi = new IncomingDamage.QiSource(types.getOrThrow(DART_QI_TYPE), nugget, caster);
         if (impact.hitBody) {
             if (impact.part != null) {
@@ -104,7 +126,25 @@ final class GoldAttacks {
         }
     }
 
+    /** 金钱镖的身体加成：式已收势，按此刻的身体照起手的算法重算一次；绑不上槽按 1。 */
+    static double dartScale(LivingEntity caster) {
+        // 截击给的硬直按它缩放，和行矢、拳脚的截击同一套上下限。
+        var definition = TechniqueFabric.service().registry().findLatest(GoldForms.PREFIX + "coin_dart");
+        if (definition.isEmpty() || !definition.get().hasBodyScaling()) {
+            return UNSCALED;
+        }
+        return VanillaDamageFabric.inspectBody(caster).map(BodyProtobuf::fromMessage).map(body -> {
+            var bound = TechniqueBinder.bind(body, definition.get());
+            if (!bound.hasBinding()) {
+                return UNSCALED;
+            }
+            return TechniqueConditions.bodyScale(body, definition.get().getBodyScaling(),
+                    bound.getBinding().getSlotsList());
+        }).orElse(UNSCALED);
+    }
+
     static void devour(Mob caster) {
+        // 收势那一刻近身一抓：夺到金就完，落空了自己僵一下。
         caster.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         var hit = ProjectileUtil.getHitResultOnViewVector(caster, entity -> entity instanceof LivingEntity, REACH);
         if (hit instanceof EntityHitResult contact && contact.getEntity() instanceof LivingEntity target
@@ -116,14 +156,17 @@ final class GoldAttacks {
     }
 
     static boolean takeGold(LivingEntity caster, LivingEntity target) {
+        // 手臂已伤，手里的金器先夺（一件，按一锭记）；没伤或手里没有，再摸副手、口袋里的金锭金粒，合计至多一锭。
         if (!(caster instanceof Piglin)) {
             return false;
         }
         long stored = PiglinGoldFabric.gold(caster);
         long free = PiglinGoldFabric.room(caster);
         List<Take> takes = new ArrayList<>();
+        boolean wrested = holdsGoldTool(target) && TechniqueExploitScope.active(target, true, DEVOUR_EXPLOIT)
+                .isPresent();
         for (ItemStack hand : List.of(target.getMainHandItem(), target.getOffhandItem())) {
-            if (goldTool(hand)) {
+            if (wrested && goldTool(hand)) {
                 if (free < PiglinGold.INGOT_VALUE) {
                     return false;
                 }
@@ -148,6 +191,12 @@ final class GoldAttacks {
             }
         }
         return deposit(caster, stored, takes);
+    }
+
+    /** 此刻夺得下对方手里的金器：拿着金器，手臂又已伤。只看不出声，给出招前的挑式用。 */
+    static boolean canWrest(LivingEntity target) {
+        // 和真夺时同一条接续，但不报给接续的监听。
+        return holdsGoldTool(target) && TechniqueExploits.holds(DEVOUR_EXPLOIT, TechniqueExploitScope.read(target));
     }
 
     static boolean holdsGoldTool(LivingEntity target) {

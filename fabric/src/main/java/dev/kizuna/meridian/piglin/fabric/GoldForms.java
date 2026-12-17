@@ -214,7 +214,7 @@ public final class GoldForms {
         long capacity = PiglinGold.capacity(HumanoidTier.of(body));
         double distance = caster.distanceTo(target);
         if (distance <= GoldAttacks.REACH) {
-            boolean wantsTreasure = GoldAttacks.holdsGoldTool(target) || gold < capacity * LOW_POUCH;
+            boolean wantsTreasure = GoldAttacks.canWrest(target) || gold < capacity * LOW_POUCH;
             if (caster instanceof Piglin && PiglinGoldFabric.room(body) > 0 && wantsTreasure
                     && ready.test("devour")) {
                 return "devour";
