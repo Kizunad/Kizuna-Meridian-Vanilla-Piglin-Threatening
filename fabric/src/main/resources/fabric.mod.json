@@ -33,6 +33,7 @@
     "meridian_framework": "*",
     "meridian_human_host": "*",
     "meridian_technique": "*",
-    "meridian_piglin_sword": "*"
+    "meridian_piglin_sword": "*",
+    "meridian_sounds": "*"
   }
 }
