@@ -48,6 +48,9 @@ sourceSets {
 dependencies {
     gametestCompileOnly('dev.kizuna.meridian.human:shared') { transitive = false }
     gametestCompileOnly('dev.kizuna.meridian.vanilla:server') { transitive = false }
+    // 猪灵自己治伤：看背囊和包扎状态，运行时由完整装配装入。
+    gametestCompileOnly('dev.kizuna.meridian.inventory:fabric') { transitive = false }
+    gametestCompileOnly files(kizunaWorkspace.artifact('medical', '', false))
     gametestRuntimeOnly project(':server')
 }
 

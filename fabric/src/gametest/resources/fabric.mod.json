@@ -17,6 +17,7 @@
       "dev.kizuna.meridian.piglin.fabric.PiglinGoldGameTest",
       "dev.kizuna.meridian.piglin.fabric.PiglinBehaviorGameTest",
       "dev.kizuna.meridian.piglin.fabric.PiglinGoldLifecycleGameTest",
+      "dev.kizuna.meridian.piglin.fabric.PiglinSelfCareGameTest",
       "dev.kizuna.meridian.piglin.fabric.PiglinCrowdPerfGameTest"
     ]
   },
